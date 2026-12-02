@@ -1,0 +1,72 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Inspection-register palette: paper, fountain-pen blue, graphite, and the four alert severities. */
+:root {
+  --paper: #eef1f5;
+  --paper-deep: #e1e6ee;
+  --paper-raised: #ffffff;
+  --ink: #161b26;
+  --ink-soft: #4d566a;
+  --rule: #cbd3e0;
+  --blue: #2140c8;
+  --sage: #2f7a59;
+  --turmeric: #b9820a;
+  --kiln: #c4481f;
+  --crimson: #a8133b;
+}
+
+.dark {
+  --paper: #0d1424;
+  --paper-deep: #131c30;
+  --paper-raised: #18223a;
+  --ink: #eef1f7;
+  --ink-soft: #a3adc2;
+  --rule: #2a3550;
+  --blue: #7f97ff;
+  --sage: #5cc495;
+  --turmeric: #f0b93a;
+  --kiln: #f07a4f;
+  --crimson: #ff5c84;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-deep: var(--paper-deep);
+  --color-paper-raised: var(--paper-raised);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-rule: var(--rule);
+  --color-blue: var(--blue);
+  --color-sage: var(--sage);
+  --color-turmeric: var(--turmeric);
+  --color-kiln: var(--kiln);
+  --color-crimson: var(--crimson);
+  --font-display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+  --font-sans: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
+
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+
+::selection { background: var(--blue); color: var(--paper); }
+
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+
+/* Ruled register paper, used behind the register card and section ledgers. */
+.ruled {
+  background-image: repeating-linear-gradient(to bottom, transparent 0 31px, color-mix(in srgb, var(--blue) 18%, transparent) 31px 32px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

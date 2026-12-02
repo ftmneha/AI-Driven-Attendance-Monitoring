@@ -4,3 +4,14 @@ __pycache__/
 *.pt
 uploads/*
 results/*
+
+# Full-stack application exclusions
+.venv/
+.env
+*.db
+*.sqlite
+backend/storage/
+node_modules/
+dist/
+.pytest_cache/
+**/results/
