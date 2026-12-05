@@ -74,8 +74,7 @@ async def upload_snapshot(
         if session_time is not None and session_time.tzinfo is not None
         else (session_time or utcnow())
     )
-
-            try:
+    try:
         detection = get_detector().detect(str(saved_path))
 
         if cloudinary_enabled():
