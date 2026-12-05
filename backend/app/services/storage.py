@@ -25,7 +25,7 @@ def get_storage_root() -> Path:
     override = os.getenv("STORAGE_DIR")
     if override:
         return Path(override)
-    return Path(file).resolve().parents[2] / "storage"
+    return Path(__file__).resolve().parents[2] / "storage"
 
 
 def validate_image(file_bytes: bytes) -> tuple[str, str, str]:
