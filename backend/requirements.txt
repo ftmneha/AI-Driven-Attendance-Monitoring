@@ -7,3 +7,5 @@ bcrypt
 pyjwt
 pillow
 python-multipart
+psycopg2-binary
+cloudinary
