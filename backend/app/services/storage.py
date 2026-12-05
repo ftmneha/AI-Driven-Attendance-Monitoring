@@ -87,9 +87,65 @@ def save_image_bytes(
     target_path.write_bytes(file_bytes)
     return target_path
 
+# ── Cloudinary (cloud image storage) ─────────────────────────────────
+# Cloudinary is used only when the CLOUDINARY_URL environment variable is set
+# (format: cloudinary://API_KEY:API_SECRET@CLOUD_NAME). Without it, images stay
+# on local disk exactly as before, so local development and the tests still work.
+CLOUD_PREFIX = "cloudinary:"
+
+
+def cloudinary_enabled() -> bool:
+    return bool(os.getenv("CLOUDINARY_URL", "").strip())
+
+
+def is_cloud_ref(file_path: str | Path) -> bool:
+    return str(file_path).startswith(CLOUD_PREFIX)
+
+
+def upload_to_cloudinary(local_path: str | Path, centre_id: str) -> str:
+    """Upload a local image as a private (login-protected) Cloudinary asset.
+
+    Returns a reference string "cloudinary:<public_id>" to store in the database.
+    """
+    import cloudinary.uploader  # imported here so local runs need no Cloudinary setup
+
+    result = cloudinary.uploader.upload(
+        str(local_path),
+        folder=f"attendance/{centre_id}",
+        type="authenticated",  # not reachable without a signed URL
+        resource_type="image",
+        unique_filename=True,
+        overwrite=False,
+    )
+    return f"{CLOUD_PREFIX}{result['public_id']}"
+
+
+def fetch_cloudinary_image(cloud_ref: str) -> tuple[bytes, str]:
+    """Download a private Cloudinary image using a short-lived signed URL."""
+    import cloudinary.utils
+    import httpx
+
+    public_id = cloud_ref[len(CLOUD_PREFIX):]
+    url, _ = cloudinary.utils.cloudinary_url(
+        public_id, type="authenticated", resource_type="image", sign_url=True
+    )
+    response = httpx.get(url, timeout=20.0)
+    if response.status_code != 200:
+        raise FileNotFoundError(f"Cloudinary returned {response.status_code}")
+    content_type = response.headers.get("content-type", "image/jpeg")
+    return response.content, content_type
+
 
 def delete_image(file_path: str | Path) -> None:
-    """Delete a saved image file if it exists."""
+    """Delete a saved image (local file or Cloudinary asset) if it exists."""
+    if is_cloud_ref(file_path):
+        import cloudinary.uploader
+
+        public_id = str(file_path)[len(CLOUD_PREFIX):]
+        cloudinary.uploader.destroy(
+            public_id, type="authenticated", resource_type="image"
+        )
+        return
     Path(file_path).unlink(missing_ok=True)
 
 

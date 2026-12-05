@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 
 from app.adapters.factory import get_detector
@@ -23,9 +23,13 @@ from app.db.session import get_db
 from app.schemas.snapshots import SnapshotUploadResponse
 from app.services import rules
 from app.services.storage import (
+    cloudinary_enabled,
     content_type_for_path,
     delete_image,
+    fetch_cloudinary_image,
+    is_cloud_ref,
     save_image_bytes,
+    upload_to_cloudinary,
     validate_image,
 )
 
@@ -64,14 +68,17 @@ async def upload_snapshot(
         )
 
     saved_path = save_image_bytes(centre_id, file_bytes, ext)
+    stored_ref = str(saved_path)  # becomes "cloudinary:<id>" when Cloudinary is on
     effective_time = (
         session_time.replace(tzinfo=None)
         if session_time is not None and session_time.tzinfo is not None
         else (session_time or utcnow())
     )
-
     try:
         detection = get_detector().detect(str(saved_path))
+
+        if cloudinary_enabled():
+            stored_ref = upload_to_cloudinary(saved_path, centre_id)
 
         attendance = ReportedAttendance(
             centre_id=centre_id,
@@ -84,7 +91,7 @@ async def upload_snapshot(
 
         snapshot = Snapshot(
             centre_id=centre_id,
-            file_path=str(saved_path),
+            file_path=stored_ref,
             sha256=sha256,
             uploaded_at=utcnow(),
             uploaded_by=current_user.id,
@@ -135,13 +142,19 @@ async def upload_snapshot(
         db.refresh(snapshot)
         for alert in created_alerts:
             db.refresh(alert)
+        if stored_ref != str(saved_path):
+            delete_image(saved_path)  # cloud copy is saved, so drop the temporary local file
     except HTTPException:
         db.rollback()
         delete_image(saved_path)
+        if stored_ref != str(saved_path):
+            delete_image(stored_ref)
         raise
     except Exception as exc:
         db.rollback()
         delete_image(saved_path)
+        if stored_ref != str(saved_path):
+            delete_image(stored_ref)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Snapshot processing failed: {exc}",
@@ -153,13 +166,12 @@ async def upload_snapshot(
         "alerts": created_alerts,
     }
 
-
 @router.get("/{snapshot_id}/image")
 def get_snapshot_image(
     snapshot_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> FileResponse:
+) -> Response:
     snapshot = db.get(Snapshot, snapshot_id)
     if snapshot is None:
         raise HTTPException(
@@ -167,6 +179,15 @@ def get_snapshot_image(
         )
 
     ensure_centre_access(current_user, snapshot.centre_id)
+
+    if is_cloud_ref(snapshot.file_path):
+        try:
+            data, content_type = fetch_cloudinary_image(snapshot.file_path)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Snapshot image not found"
+            ) from exc
+        return Response(content=data, media_type=content_type)
 
     file_path = Path(snapshot.file_path)
     if not file_path.is_file():

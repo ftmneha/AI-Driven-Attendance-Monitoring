@@ -7,3 +7,6 @@ bcrypt
 pyjwt
 pillow
 python-multipart
+psycopg2-binary
+cloudinary
+sqlalchemy<2.1
